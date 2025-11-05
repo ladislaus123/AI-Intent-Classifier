@@ -1,6 +1,7 @@
 import requests
 import json
 from typing import Dict, Optional
+from few_shot_training import get_few_shot_examples_for_prompt
 
 
 class Phi3IntentDecoder:
@@ -22,7 +23,8 @@ class Phi3IntentDecoder:
             "get_status",
             "get_text",
             "get_status_operation",
-            "get_description"
+            "get_description",
+            "list_fleet"
         ]
 
     def create_prompt(self, user_query: str) -> str:
@@ -35,24 +37,61 @@ class Phi3IntentDecoder:
         Returns:
             Formatted prompt string
         """
-        prompt = f"""You are an intent classification system for a boat tracking API.
+        prompt = f"""You are an intent classification system for a boat tracking API that supports multiple languages (English, Portuguese, Spanish).
 Your task is to analyze the user query and extract two pieces of information:
 1. The intent (what the user wants to do)
-2. The boat_id (which boat they're asking about)
+2. The boat_id (which boat they're asking about) - EXTRACT THE FULL NAME including prefixes like "CBO"
 
 Valid intents are:
 - get_code: When user wants to get the code/identifier from the Assets API
-- get_status: When user wants to know the current status from the lastposition API
-- get_text: When user wants to get text information from the lastposition API
-- get_status_operation: When user wants operational status from the operation API
-- get_description: When user wants description from the operation API
+  * English: "code", "identifier", "what's the code"
+  * Portuguese: "código", "qual é o código", "me dá o código"
+  * Spanish: "código", "cuál es el código"
 
-Extract the boat_id from the query. It could be a number, name, or identifier.
+- get_status: When user wants to know the current status from the lastposition API
+  * English: "status", "what's the status", "current status"
+  * Portuguese: "status", "qual o status", "estado", "situação"
+  * Spanish: "estado", "cuál es el estado"
+
+- get_text: When user wants to get text information from the lastposition API. ALSO use this as DEFAULT when the user just types a boat name with no other keywords.
+  * English: "text", "message", "what's the text"
+  * Portuguese: "texto", "mensagem", "qual o texto"
+  * Spanish: "texto", "mensaje"
+  * IMPORTANT: If the query is ONLY a boat name (e.g., "CBO Supporter", "Norsul 9"), use get_text
+
+- get_status_operation: When user wants operational status from the operation API
+  * English: "operational status", "operation status"
+  * Portuguese: "status operacional", "status da operação"
+  * Spanish: "estado operacional"
+
+- get_description: When user EXPLICITLY asks for description or information ABOUT the boat from the operation API (requires keywords like "tell me about", "what is", "o que é")
+  * English: "description", "what is", "tell me about", "describe"
+  * Portuguese: "descrição", "o que é", "me fala sobre", "descreve"
+  * Spanish: "descripción", "qué es", "dime sobre"
+
+- list_fleet: When user wants to see ALL boats in their fleet (NO specific boat name mentioned)
+  * English: "list all boats", "show my fleet", "all boats", "view fleet", "list boats"
+  * Portuguese: "listar barcos", "mostrar frota", "todos os barcos", "ver frota"
+  * Spanish: "listar barcos", "mostrar flota", "todos los barcos", "ver flota"
+  * IMPORTANT: Use this ONLY when NO specific boat name is mentioned - user wants to see the entire fleet
+
+IMPORTANT: Extract the COMPLETE boat name including any prefixes (like "CBO", "Norsul", etc.).
+IMPORTANT: For list_fleet intent, set boat_id to "all" since no specific boat is being queried.
+
+Examples:
+- "CBO Supporter" -> intent: "get_text", boat_id: "CBO Supporter" (bare name = get_text)
+- "Norsul 9" -> intent: "get_text", boat_id: "Norsul 9" (bare name = get_text)
+- "status do CBO supporter" -> intent: "get_status", boat_id: "CBO Supporter"
+- "o que é o CBO Anita" -> intent: "get_description", boat_id: "CBO Anita" (explicit "o que é")
+- "list all boats" -> intent: "list_fleet", boat_id: "all" (no specific boat mentioned)
+- "show my fleet" -> intent: "list_fleet", boat_id: "all" (wants to see all boats)
+{get_few_shot_examples_for_prompt(max_examples_per_intent=2)}
+Now analyze this user query:
 
 User query: "{user_query}"
 
 Respond ONLY with a JSON object in this exact format:
-{{"intent": "intent_name", "boat_id": "extracted_id"}}
+{{"intent": "intent_name", "boat_id": "extracted_full_boat_name"}}
 
 If the query is unclear or doesn't match any intent, respond with:
 {{"error": "Your query couldnt be resolved"}}

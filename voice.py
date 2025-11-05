@@ -104,11 +104,27 @@ def transcribe_audio(filename: str = "input.wav",
         model = get_whisper_model(model_size)
 
         # Transcribe with language hint if provided
-        if language:
-            result = model.transcribe(filename, language=language)
-        else:
-            result = model.transcribe(filename)
+        # Setting task='transcribe' ensures it only transcribes in the specified language
+        # without attempting translation
+        transcribe_options = {
+            'fp16': False,  # Disable FP16 for better compatibility
+            'verbose': False,  # Reduce output noise
+        }
 
+        if language:
+            transcribe_options.update({
+                'language': language,
+                'task': 'transcribe',
+                # Initial prompt helps guide the model for better accuracy
+                # This is especially useful for specific terminology
+                'initial_prompt': 'CBO, Norsul, boat names, maritime operations.' if language == 'pt' else None,
+                'condition_on_previous_text': False,  # Don't use context from previous segments
+                'compression_ratio_threshold': 2.4,  # Default threshold for detecting repetitions
+                'logprob_threshold': -1.0,  # Default threshold for low probability tokens
+                'no_speech_threshold': 0.6,  # Threshold for detecting silence
+            })
+
+        result = model.transcribe(filename, **transcribe_options)
         return result["text"].strip()
 
     except Exception as e:

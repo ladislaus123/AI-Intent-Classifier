@@ -36,7 +36,7 @@ class BoatQuerySystem:
                 print("Loading assets from cache (assets.json)...")
                 with open("assets.json", 'r', encoding='utf-8') as f:
                     self.assets = json.load(f)
-                print(f"✓ Loaded {len(self.assets)} assets from cache")
+                print(f"Loaded {len(self.assets)} assets from cache")
                 self._build_asset_dict()
                 return True
             except FileNotFoundError:
@@ -50,7 +50,7 @@ class BoatQuerySystem:
             print("Fetching assets from API...")
             api_url = "https://iotlog-ws-lb.bykonz.com/api/v1/flowdata/assets"
             self.assets = fetch_assets(api_url=api_url)
-            print(f"✓ Fetched {len(self.assets)} assets from API")
+            print(f"Fetched {len(self.assets)} assets from API")
 
             # Save to file for future use
             with open("assets.json", 'w', encoding='utf-8') as f:
@@ -61,12 +61,13 @@ class BoatQuerySystem:
             return True
 
         except Exception as e:
-            print(f"✗ Failed to load assets: {e}")
+            print(f"Failed to load assets: {e}")
             return False
 
     def _build_asset_dict(self):
         """
         Build a dictionary for quick lookup of assets by name and ID.
+        Includes indexing by name without common prefixes for better fuzzy matching.
         """
         self.asset_dict = {}
 
@@ -79,14 +80,24 @@ class BoatQuerySystem:
             # Index by name/title
             name = asset.get("name") or asset.get("title") or asset.get("assetName")
             if name:
-                self.asset_dict[str(name).lower()] = asset
+                name_lower = str(name).lower()
+                self.asset_dict[name_lower] = asset
+
+                # Also index by name without common prefixes (CBO, NORSUL, etc.)
+                # This improves fuzzy matching for queries like "anitt" -> "Anita"
+                for prefix in ['cbo ', 'norsul ', 'pio ', 'rya ']:
+                    if name_lower.startswith(prefix):
+                        name_without_prefix = name_lower[len(prefix):].strip()
+                        if name_without_prefix:
+                            self.asset_dict[name_without_prefix] = asset
+                        break
 
             # Index by code if available
             code = asset.get("code") or asset.get("assetCode")
             if code:
                 self.asset_dict[str(code).lower()] = asset
 
-        print(f"✓ Built asset lookup dictionary with {len(self.asset_dict)} entries")
+        print(f"Built asset lookup dictionary with {len(self.asset_dict)} entries")
 
     def load_operations(self, force_refresh: bool = False) -> bool:
         """
@@ -104,7 +115,7 @@ class BoatQuerySystem:
                 print("Loading operations from cache (operation.json)...")
                 with open("operation.json", 'r', encoding='utf-8') as f:
                     self.operations = json.load(f)
-                print(f"✓ Loaded {len(self.operations)} operations from cache")
+                print(f"Loaded {len(self.operations)} operations from cache")
                 self._build_operation_dict()
                 return True
             except FileNotFoundError:
@@ -118,7 +129,7 @@ class BoatQuerySystem:
             print("Fetching operations from API...")
             api_url = "https://iotlog-ws-lb.bykonz.com/api/v1/flowdata/operation"
             self.operations = fetch_operation(api_url=api_url)
-            print(f"✓ Fetched {len(self.operations)} operations from API")
+            print(f"Fetched {len(self.operations)} operations from API")
 
             # Save to file for future use
             with open("operation.json", 'w', encoding='utf-8') as f:
@@ -129,7 +140,7 @@ class BoatQuerySystem:
             return True
 
         except Exception as e:
-            print(f"✗ Failed to load operations: {e}")
+            print(f"Failed to load operations: {e}")
             return False
 
     def _build_operation_dict(self):
@@ -148,7 +159,7 @@ class BoatQuerySystem:
                     self.operation_dict[key] = []
                 self.operation_dict[key].append(operation)
 
-        print(f"✓ Built operation lookup dictionary with {len(self.operation_dict)} asset entries")
+        print(f"Built operation lookup dictionary with {len(self.operation_dict)} asset entries")
 
     def find_boat_id(self, boat_identifier: str, fuzzy_threshold: int = 80) -> Tuple[Optional[str], Optional[str], int]:
         """
@@ -288,6 +299,21 @@ class BoatQuerySystem:
         intent = result.get("intent")
         boat_identifier = result.get("boat_id")
 
+        # Handle list_fleet intent - return all boat names
+        if intent == "list_fleet":
+            boat_names = []
+            for asset in self.assets:
+                name = asset.get("name") or asset.get("title") or asset.get("assetName")
+                if name:
+                    boat_names.append(name)
+
+            return {
+                "intent": "list_fleet",
+                "boat_names": boat_names,
+                "total_boats": len(boat_names),
+                "boat_found": True
+            }
+
         # Resolve boat ID from assets using fuzzy matching
         actual_boat_id, matched_name, similarity_score = self.find_boat_id(boat_identifier)
 
@@ -374,6 +400,17 @@ class BoatQuerySystem:
             return
 
         print(f"Intent: {result['intent']}")
+
+        # Handle list_fleet intent specially
+        if result.get('intent') == 'list_fleet':
+            boat_names = result.get('boat_names', [])
+            total = result.get('total_boats', 0)
+            print(f"\n🚢 Fleet List ({total} boats):")
+            for i, name in enumerate(boat_names, 1):
+                print(f"  {i}. {name}")
+            print("\n" + "=" * 60)
+            return
+
         print(f"Boat ID: {result['boat_id']}")
 
         if result.get("boat_found"):
@@ -383,11 +420,11 @@ class BoatQuerySystem:
 
             # Show match information
             if match_type == "fuzzy":
-                print(f"\n✓ Boat Found (Fuzzy Match - {similarity}% similarity):")
+                print(f"\nBoat Found (Fuzzy Match - {similarity}% similarity):")
                 print(f"  You searched for: '{result.get('original_identifier')}'")
                 print(f"  Best match: '{result.get('matched_name')}'")
             else:
-                print(f"\n✓ Boat Found (Exact Match):")
+                print(f"\nBoat Found (Exact Match):")
 
             print(f"  Name: {boat_info.get('name', 'N/A')}")
             print(f"  Code: {boat_info.get('code', 'N/A')}")
@@ -398,7 +435,7 @@ class BoatQuerySystem:
 
             # Display operation data if available
             if "operation_data" in result:
-                print(f"\n✓ Operation Data Retrieved:")
+                print(f"\nOperation Data Retrieved:")
                 if "result" in result:
                     if intent == "get_status_operation":
                         print(f"  Status: {result['result']}")
@@ -414,7 +451,7 @@ class BoatQuerySystem:
 
             # Display position data if available
             elif "position_data" in result:
-                print(f"\n✓ Last Position Data Retrieved:")
+                print(f"\nLast Position Data Retrieved:")
                 if "result" in result:
                     if intent == "get_status":
                         print(f"  Status: {result['result']}")
@@ -430,7 +467,7 @@ class BoatQuerySystem:
 
             # Display code if that's the intent
             elif intent == "get_code" and "result" in result:
-                print(f"\n✓ Code Retrieved:")
+                print(f"\nCode Retrieved:")
                 print(f"  Code: {result['result']}")
 
             # Display warnings if any
@@ -464,7 +501,7 @@ def main():
         if response.lower() != 'y':
             return 1
 
-    print("✓ System initialized successfully")
+    print("System initialized successfully")
     print("  Operation data will be fetched on-demand for each query")
 
     # Test Ollama connection
@@ -473,9 +510,9 @@ def main():
         import requests
         test_response = requests.get(f"{system.decoder.ollama_url}/api/tags", timeout=5)
         test_response.raise_for_status()
-        print("✓ Successfully connected to Ollama API")
+        print("Successfully connected to Ollama API")
     except Exception as e:
-        print(f"✗ Failed to connect to Ollama API: {e}")
+        print(f"Failed to connect to Ollama API: {e}")
         print("Make sure Ollama is running with: ollama serve")
         return 1
 

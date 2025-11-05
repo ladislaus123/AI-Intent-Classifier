@@ -3,6 +3,7 @@
 let mediaRecorder = null;
 let audioChunks = [];
 let isRecording = false;
+let currentLanguage = 'en'; // Default language
 
 // DOM Elements
 const chatContainer = document.getElementById('chatContainer');
@@ -14,10 +15,42 @@ const loadingOverlay = document.getElementById('loadingOverlay');
 const loadingText = document.getElementById('loadingText');
 const statusText = document.getElementById('status');
 
+// Language configuration
+const languages = {
+    en: {
+        placeholder: 'Type your query here...',
+        recording: 'Recording... Click to stop',
+        processing: 'Processing your query...',
+        transcribing: 'Transcribing audio...',
+        micError: 'Error: Could not access microphone. Please check permissions.',
+        connectionError: 'Connection error',
+        status: 'boats loaded'
+    },
+    pt: {
+        placeholder: 'Digite sua consulta aqui...',
+        recording: 'Gravando... Clique para parar',
+        processing: 'Processando sua consulta...',
+        transcribing: 'Transcrevendo áudio...',
+        micError: 'Erro: Não foi possível acessar o microfone. Verifique as permissões.',
+        connectionError: 'Erro de conexão',
+        status: 'barcos carregados'
+    },
+    es: {
+        placeholder: 'Escribe tu consulta aquí...',
+        recording: 'Grabando... Haz clic para detener',
+        processing: 'Procesando tu consulta...',
+        transcribing: 'Transcribiendo audio...',
+        micError: 'Error: No se pudo acceder al micrófono. Verifique los permisos.',
+        connectionError: 'Error de conexión',
+        status: 'barcos cargados'
+    }
+};
+
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
     checkSystemStatus();
     setupEventListeners();
+    setupLanguageToggle();
 });
 
 function setupEventListeners() {
@@ -35,20 +68,57 @@ function setupEventListeners() {
     voiceButton.addEventListener('click', toggleRecording);
 }
 
+function setupLanguageToggle() {
+    const langButtons = document.querySelectorAll('.lang-btn');
+
+    langButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            // Update active state
+            langButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            // Change language
+            currentLanguage = btn.dataset.lang;
+            updateUILanguage();
+        });
+    });
+}
+
+function updateUILanguage() {
+    const lang = languages[currentLanguage];
+
+    // Update placeholder
+    messageInput.placeholder = lang.placeholder;
+
+    // Update recording indicator if visible
+    const recordingText = document.getElementById('recordingText');
+    if (recordingText && isRecording) {
+        recordingText.textContent = lang.recording;
+    }
+
+    // Update status if boats are loaded
+    if (statusText.textContent.includes('boats') || statusText.textContent.includes('barcos')) {
+        checkSystemStatus();
+    }
+}
+
 // Check system status
 async function checkSystemStatus() {
     try {
         const response = await fetch('/api/status');
         const data = await response.json();
+        const lang = languages[currentLanguage];
 
         if (data.initialized) {
-            statusText.textContent = `${data.assets_count} boats loaded`;
+            statusText.textContent = `${data.assets_count} ${lang.status}`;
         } else {
-            statusText.textContent = 'System not initialized';
+            statusText.textContent = currentLanguage === 'en' ? 'System not initialized' :
+                                     currentLanguage === 'pt' ? 'Sistema não inicializado' :
+                                     'Sistema no inicializado';
         }
     } catch (error) {
         console.error('Error checking status:', error);
-        statusText.textContent = 'Connection error';
+        statusText.textContent = languages[currentLanguage].connectionError;
     }
 }
 
@@ -63,7 +133,7 @@ async function sendMessage() {
     messageInput.value = '';
 
     // Show loading
-    showLoading('Processing your query...');
+    showLoading(languages[currentLanguage].processing);
 
     try {
         const response = await fetch('/api/query', {
@@ -133,12 +203,13 @@ async function startRecording() {
         // Update UI
         voiceButton.classList.add('recording');
         recordingIndicator.style.display = 'flex';
+        document.getElementById('recordingText').textContent = languages[currentLanguage].recording;
         messageInput.disabled = true;
         sendButton.disabled = true;
 
     } catch (error) {
         console.error('Error accessing microphone:', error);
-        addMessage('Error: Could not access microphone. Please check permissions.', 'bot', 'error');
+        addMessage(languages[currentLanguage].micError, 'bot', 'error');
     }
 }
 
@@ -158,11 +229,12 @@ function stopRecording() {
 
 // Send voice message
 async function sendVoiceMessage(audioBlob) {
-    showLoading('Transcribing audio...');
+    showLoading(languages[currentLanguage].transcribing);
 
     try {
         const formData = new FormData();
         formData.append('audio', audioBlob, 'recording.webm');
+        formData.append('language', currentLanguage);
 
         const response = await fetch('/api/voice', {
             method: 'POST',
@@ -176,7 +248,7 @@ async function sendVoiceMessage(audioBlob) {
             addMessage(`🎤 ${data.text}`, 'user');
 
             // Update loading text
-            loadingText.textContent = 'Processing your query...';
+            loadingText.textContent = languages[currentLanguage].processing;
 
             // Send the transcribed text as a query
             const queryResponse = await fetch('/api/query', {

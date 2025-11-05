@@ -42,6 +42,10 @@ def fetch_operation(
         # Parse JSON response
         data = response.json()
 
+        # Handle null response (no data available)
+        if data is None:
+            return []
+
         # Ensure the response is a list
         if isinstance(data, list):
             return data

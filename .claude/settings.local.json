@@ -4,7 +4,12 @@
       "Bash(ollama list:*)",
       "Bash(curl:*)",
       "Bash(pip install:*)",
-      "Bash(ffmpeg:*)"
+      "Bash(ffmpeg:*)",
+      "Bash(python:*)",
+      "Bash(findstr:*)",
+      "Bash(nul)",
+      "Bash(NUL)",
+      "Bash(del debug_operation.py test_bruma.py test_web_format.py test_output.txt)"
     ],
     "deny": [],
     "ask": []

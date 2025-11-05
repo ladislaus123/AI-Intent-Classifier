@@ -32,9 +32,9 @@ def initialize_system():
         success = system.load_assets()
         if success:
             system_initialized = True
-            print("✓ System initialized successfully")
+            print("System initialized successfully")
         else:
-            print("✗ Failed to initialize system")
+            print("Failed to initialize system")
         return success
     return True
 
@@ -101,6 +101,17 @@ def process_voice():
                 'error': 'Empty filename'
             }), 400
 
+        # Get language from form data
+        language = request.form.get('language', 'en')
+
+        # Map language codes to Whisper language codes
+        whisper_lang_map = {
+            'en': 'en',
+            'pt': 'pt',
+            'es': 'es'
+        }
+        whisper_language = whisper_lang_map.get(language, 'en')
+
         # Save the audio file (browser sends webm format)
         webm_filename = secure_filename('voice_input.webm')
         webm_filepath = os.path.join(app.config['UPLOAD_FOLDER'], webm_filename)
@@ -113,9 +124,11 @@ def process_voice():
 
             print(f"Transcribing audio file: {webm_filepath}")
             print(f"File size: {os.path.getsize(webm_filepath)} bytes")
+            print(f"Language: {whisper_language}")
 
-            # Whisper can transcribe webm directly
-            transcribed_text = transcribe_audio(webm_filepath, model_size="base")
+            # Whisper can transcribe webm directly with language hint
+            # Using 'small' model for better accuracy (base model struggles with Portuguese)
+            transcribed_text = transcribe_audio(webm_filepath, model_size="small", language=whisper_language)
 
             print(f"Transcription result: {transcribed_text}")
 
@@ -169,6 +182,25 @@ def format_response(result):
             'message': result['error']
         }
 
+    # Handle list_fleet intent
+    if result.get('intent') == 'list_fleet':
+        boat_names = result.get('boat_names', [])
+        total = result.get('total_boats', 0)
+
+        message_parts = [f"🚢 **Your Fleet ({total} boats)**", ""]
+        for i, name in enumerate(boat_names, 1):
+            message_parts.append(f"{i}. {name}")
+
+        return {
+            'type': 'success',
+            'message': '\n'.join(message_parts),
+            'data': {
+                'intent': 'list_fleet',
+                'boat_names': boat_names,
+                'total_boats': total
+            }
+        }
+
     if not result.get('boat_found'):
         return {
             'type': 'warning',
@@ -184,12 +216,7 @@ def format_response(result):
     # Start with boat info
     message_parts = []
 
-    if match_type == 'fuzzy':
-        message_parts.append(f"🔍 Found similar match ({similarity}% similarity)")
-        message_parts.append(f"You searched for: '{result.get('original_identifier')}'")
-        message_parts.append(f"Best match: '{result.get('matched_name')}'")
-        message_parts.append("")
-
+    # Don't show fuzzy match information to user - just show the matched boat
     message_parts.append(f"🚢 **{boat_info.get('name', 'N/A')}**")
     message_parts.append(f"📝 Code: {boat_info.get('code', 'N/A')}")
     message_parts.append(f"🆔 ID: {boat_info.get('id', 'N/A')}")
@@ -207,6 +234,11 @@ def format_response(result):
             message_parts.append(f"⚙️ Operation Status: **{result['result']}**")
         elif intent == 'get_description':
             message_parts.append(f"📄 Description: {result['result']}")
+
+    # Add warning if data not available
+    elif 'warning' in result:
+        message_parts.append("")
+        message_parts.append(f"⚠️ {result['warning']}")
 
     # Add additional data preview if available
     if 'operation_data' in result:
@@ -238,8 +270,8 @@ if __name__ == '__main__':
     # Initialize system on startup
     initialize_system()
 
-    print("\n🌐 Starting web server...")
-    print("📱 Open http://localhost:5000 in your browser")
+    print("\nStarting web server...")
+    print("Open http://localhost:5000 in your browser")
     print("=" * 60)
 
     # Run with use_reloader=False to prevent continuous reloading
