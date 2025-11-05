@@ -3,7 +3,8 @@
     "allow": [
       "Bash(ollama list:*)",
       "Bash(curl:*)",
-      "Bash(pip install:*)"
+      "Bash(pip install:*)",
+      "Bash(ffmpeg:*)"
     ],
     "deny": [],
     "ask": []
