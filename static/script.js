@@ -64,8 +64,39 @@ function setupEventListeners() {
         }
     });
 
-    // Voice recording
+    // Voice recording - support both click and touch
     voiceButton.addEventListener('click', toggleRecording);
+
+    // Prevent double-tap zoom on buttons
+    [sendButton, voiceButton].forEach(btn => {
+        btn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+        });
+    });
+
+    // Handle virtual keyboard on mobile
+    messageInput.addEventListener('focus', () => {
+        setTimeout(() => scrollToBottom(), 300);
+    });
+
+    // Prevent iOS bounce when at top/bottom of chat
+    let startY = 0;
+    chatContainer.addEventListener('touchstart', (e) => {
+        startY = e.touches[0].pageY;
+    });
+
+    chatContainer.addEventListener('touchmove', (e) => {
+        const y = e.touches[0].pageY;
+        const scrollTop = chatContainer.scrollTop;
+        const scrollHeight = chatContainer.scrollHeight;
+        const offsetHeight = chatContainer.offsetHeight;
+        const isAtTop = scrollTop <= 0;
+        const isAtBottom = scrollTop + offsetHeight >= scrollHeight;
+
+        if ((isAtTop && y > startY) || (isAtBottom && y < startY)) {
+            e.preventDefault();
+        }
+    }, { passive: false });
 }
 
 function setupLanguageToggle() {

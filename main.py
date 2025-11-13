@@ -161,14 +161,14 @@ class BoatQuerySystem:
 
         print(f"Built operation lookup dictionary with {len(self.operation_dict)} asset entries")
 
-    def find_boat_id(self, boat_identifier: str, fuzzy_threshold: int = 80) -> Tuple[Optional[str], Optional[str], int]:
+    def find_boat_id(self, boat_identifier: str, fuzzy_threshold: int = 70) -> Tuple[Optional[str], Optional[str], int]:
         """
         Find the actual boat ID from the assets dictionary using the identifier.
         Uses fuzzy matching if exact match is not found.
 
         Args:
             boat_identifier: The boat name, code, or ID from user query
-            fuzzy_threshold: Minimum similarity score (0-100) for fuzzy matching (default: 80)
+            fuzzy_threshold: Minimum similarity score (0-100) for fuzzy matching (default: 70)
 
         Returns:
             Tuple of (boat_id, matched_name, similarity_score)
@@ -340,42 +340,25 @@ class BoatQuerySystem:
                     "id": matched_asset.get("id") or matched_asset.get("_id")
                 }
 
-            # If intent requires operation data, fetch it
-            operation_intents = ["get_status_operation", "get_description"]
-            if intent in operation_intents:
+            # If intent is get_operation, fetch operation data (status and operation)
+            if intent == "get_operation":
                 operation_data = self.fetch_boat_operation(actual_boat_id)
                 if operation_data:
                     response["operation_data"] = operation_data
-
-                    # Extract specific fields based on intent
-                    if intent == "get_status_operation":
-                        response["result"] = operation_data.get("status") or operation_data.get("operationStatus")
-                    elif intent == "get_description":
-                        response["result"] = operation_data.get("description") or operation_data.get("operationDescription")
+                    # Return the complete operation data as result
+                    response["result"] = operation_data
                 else:
                     response["warning"] = f"No operation data found for boat ID: {actual_boat_id}"
 
-            # If intent requires last position data, fetch it
-            position_intents = ["get_status", "get_text"]
-            if intent in position_intents:
+            # If intent is get_location, fetch last position data (status and text)
+            if intent == "get_location":
                 position_data = self.fetch_boat_last_position(actual_boat_id)
                 if position_data:
                     response["position_data"] = position_data
-
-                    # Extract specific fields based on intent
-                    if intent == "get_status":
-                        response["result"] = position_data.get("status") or position_data.get("positionStatus")
-                    elif intent == "get_text":
-                        response["result"] = position_data.get("text") or position_data.get("positionText") or position_data.get("message")
+                    # Return the complete position data as result
+                    response["result"] = position_data
                 else:
                     response["warning"] = f"No position data found for boat ID: {actual_boat_id}"
-
-            # If intent is get_code, extract from assets
-            if intent == "get_code":
-                if matched_asset:
-                    response["result"] = matched_asset.get("code") or matched_asset.get("assetCode")
-                else:
-                    response["warning"] = f"No code found for boat ID: {actual_boat_id}"
 
         else:
             # No match found
@@ -434,13 +417,12 @@ class BoatQuerySystem:
             intent = result.get("intent")
 
             # Display operation data if available
-            if "operation_data" in result:
+            if intent == "get_operation" and "operation_data" in result:
                 print(f"\nOperation Data Retrieved:")
                 if "result" in result:
-                    if intent == "get_status_operation":
-                        print(f"  Status: {result['result']}")
-                    elif intent == "get_description":
-                        print(f"  Description: {result['result']}")
+                    result_data = result['result']
+                    print(f"  Status: {result_data.get('status', 'N/A')}")
+                    print(f"  Operation: {result_data.get('operation', 'N/A')}")
 
                 # Show full operation data in compact format
                 operation_data = result.get("operation_data", {})
@@ -449,14 +431,13 @@ class BoatQuerySystem:
                     for key, value in list(operation_data.items())[:5]:  # Show first 5 fields
                         print(f"    {key}: {value}")
 
-            # Display position data if available
-            elif "position_data" in result:
-                print(f"\nLast Position Data Retrieved:")
+            # Display location/position data if available
+            elif intent == "get_location" and "position_data" in result:
+                print(f"\nLocation Data Retrieved:")
                 if "result" in result:
-                    if intent == "get_status":
-                        print(f"  Status: {result['result']}")
-                    elif intent == "get_text":
-                        print(f"  Text: {result['result']}")
+                    result_data = result['result']
+                    print(f"  Status: {result_data.get('status', 'N/A')}")
+                    print(f"  Text: {result_data.get('text', 'N/A')}")
 
                 # Show full position data in compact format
                 position_data = result.get("position_data", {})
@@ -464,11 +445,6 @@ class BoatQuerySystem:
                     print(f"\n  Full Position Data:")
                     for key, value in list(position_data.items())[:5]:  # Show first 5 fields
                         print(f"    {key}: {value}")
-
-            # Display code if that's the intent
-            elif intent == "get_code" and "result" in result:
-                print(f"\nCode Retrieved:")
-                print(f"  Code: {result['result']}")
 
             # Display warnings if any
             elif "warning" in result:
@@ -519,11 +495,12 @@ def main():
     # Display help
     print("\n" + "=" * 60)
     print("EXAMPLE QUERIES:")
-    print("  - What's the code for boat [name]?")
-    print("  - Get status of boat [name]")
-    print("  - Show me text for boat [name]")
+    print("  - [boat name] (e.g., 'Norsul 11', 'amberjack') - Get location")
+    print("  - Where is [boat name]?")
+    print("  - What's the status of [boat name]?")
     print("  - What's the operational status of [name]?")
-    print("  - Get description for boat [name]")
+    print("  - Tell me about [boat name]")
+    print("  - List all boats")
     print("\nCOMMANDS:")
     print("  - 'refresh' - Reload assets from API")
     print("  - 'list' - Show all available boats")

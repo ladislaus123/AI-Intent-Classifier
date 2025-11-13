@@ -13,7 +13,7 @@ import os
 # Global Whisper model (loaded once for efficiency)
 _whisper_model = None
 
-def get_whisper_model(model_size: str = "base"):
+def get_whisper_model(model_size: str = "large"):
     """
     Load and cache the Whisper model.
 
@@ -82,7 +82,7 @@ def record_audio(filename: str = "input.wav", samplerate: int = 16000) -> bool:
 
 
 def transcribe_audio(filename: str = "input.wav",
-                     model_size: str = "base",
+                     model_size: str = "large",
                      language: Optional[str] = None) -> Optional[str]:
     """
     Transcribe audio file to text using Whisper.
@@ -133,7 +133,7 @@ def transcribe_audio(filename: str = "input.wav",
 
 
 def get_voice_input(audio_file: str = "input.wav",
-                    model_size: str = "base",
+                    model_size: str = "large",
                     cleanup: bool = True,
                     language: Optional[str] = None) -> Optional[str]:
     """

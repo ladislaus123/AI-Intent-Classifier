@@ -19,11 +19,8 @@ class Phi3IntentDecoder:
         self.ollama_url = ollama_url
         self.model_name = "phi3:mini"
         self.valid_intents = [
-            "get_code",
-            "get_status",
-            "get_text",
-            "get_status_operation",
-            "get_description",
+            "get_location",
+            "get_operation",
             "list_fleet"
         ]
 
@@ -43,31 +40,18 @@ Your task is to analyze the user query and extract two pieces of information:
 2. The boat_id (which boat they're asking about) - EXTRACT THE FULL NAME including prefixes like "CBO"
 
 Valid intents are:
-- get_code: When user wants to get the code/identifier from the Assets API
-  * English: "code", "identifier", "what's the code"
-  * Portuguese: "código", "qual é o código", "me dá o código"
-  * Spanish: "código", "cuál es el código"
+- get_location: When user wants to get location information (status and text) from the lastposition API. ALSO use this as DEFAULT when the user just types a boat name with no other keywords.
+  * English: "location", "status", "what's the status", "current status", "text", "message", "where is", "position"
+  * Portuguese: "localização", "status", "qual o status", "estado", "situação", "texto", "mensagem", "onde está", "posição"
+  * Spanish: "ubicación", "estado", "cuál es el estado", "texto", "mensaje", "dónde está", "posición"
+  * IMPORTANT: If the query is ONLY a boat name (e.g., "CBO Supporter", "Norsul 9"), use get_location
+  * IMPORTANT: This intent returns both "status" and "text" from the lastposition API
 
-- get_status: When user wants to know the current status from the lastposition API
-  * English: "status", "what's the status", "current status"
-  * Portuguese: "status", "qual o status", "estado", "situação"
-  * Spanish: "estado", "cuál es el estado"
-
-- get_text: When user wants to get text information from the lastposition API. ALSO use this as DEFAULT when the user just types a boat name with no other keywords.
-  * English: "text", "message", "what's the text"
-  * Portuguese: "texto", "mensagem", "qual o texto"
-  * Spanish: "texto", "mensaje"
-  * IMPORTANT: If the query is ONLY a boat name (e.g., "CBO Supporter", "Norsul 9"), use get_text
-
-- get_status_operation: When user wants operational status from the operation API
-  * English: "operational status", "operation status"
-  * Portuguese: "status operacional", "status da operação"
-  * Spanish: "estado operacional"
-
-- get_description: When user EXPLICITLY asks for description or information ABOUT the boat from the operation API (requires keywords like "tell me about", "what is", "o que é")
-  * English: "description", "what is", "tell me about", "describe"
-  * Portuguese: "descrição", "o que é", "me fala sobre", "descreve"
-  * Spanish: "descripción", "qué es", "dime sobre"
+- get_operation: When user wants operational information (status and operation description) from the operation API
+  * English: "operational status", "operation status", "operation", "description", "what is", "tell me about", "describe"
+  * Portuguese: "status operacional", "status da operação", "operação", "descrição", "o que é", "me fala sobre", "descreve"
+  * Spanish: "estado operacional", "operación", "descripción", "qué es", "dime sobre"
+  * IMPORTANT: This intent returns both "status" and "operation" from the statusoperation API
 
 - list_fleet: When user wants to see ALL boats in their fleet (NO specific boat name mentioned)
   * English: "list all boats", "show my fleet", "all boats", "view fleet", "list boats"
@@ -79,10 +63,11 @@ IMPORTANT: Extract the COMPLETE boat name including any prefixes (like "CBO", "N
 IMPORTANT: For list_fleet intent, set boat_id to "all" since no specific boat is being queried.
 
 Examples:
-- "CBO Supporter" -> intent: "get_text", boat_id: "CBO Supporter" (bare name = get_text)
-- "Norsul 9" -> intent: "get_text", boat_id: "Norsul 9" (bare name = get_text)
-- "status do CBO supporter" -> intent: "get_status", boat_id: "CBO Supporter"
-- "o que é o CBO Anita" -> intent: "get_description", boat_id: "CBO Anita" (explicit "o que é")
+- "CBO Supporter" -> intent: "get_location", boat_id: "CBO Supporter" (bare name = get_location)
+- "Norsul 9" -> intent: "get_location", boat_id: "Norsul 9" (bare name = get_location)
+- "status do CBO supporter" -> intent: "get_location", boat_id: "CBO Supporter"
+- "o que é o CBO Anita" -> intent: "get_operation", boat_id: "CBO Anita" (operational info)
+- "operational status of CBO02" -> intent: "get_operation", boat_id: "CBO02"
 - "list all boats" -> intent: "list_fleet", boat_id: "all" (no specific boat mentioned)
 - "show my fleet" -> intent: "list_fleet", boat_id: "all" (wants to see all boats)
 {get_few_shot_examples_for_prompt(max_examples_per_intent=2)}
@@ -149,8 +134,12 @@ Response:"""
                 return data
 
             # Validate intent
-            intent = data.get("intent", "").strip()
-            boat_id = data.get("boat_id", "").strip()
+            intent = data.get("intent") or ""
+            boat_id = data.get("boat_id") or ""
+
+            # Ensure they're strings before stripping
+            intent = str(intent).strip() if intent else ""
+            boat_id = str(boat_id).strip() if boat_id else ""
 
             if intent not in self.valid_intents:
                 return {"error": "Your query couldnt be resolved"}
@@ -204,11 +193,12 @@ def main():
     print("Phi3 Intent Decoder - Boat Tracking System")
     print("=" * 60)
     print("\nValid queries examples:")
-    print("  - What's the code for boat 123?")
-    print("  - Get status of boat Alpha")
-    print("  - Show me text for boat 456")
-    print("  - What's the operational status of boat Beta?")
-    print("  - Get description for boat 789")
+    print("  - CBO Supporter (get location)")
+    print("  - What's the status of CBO Anita?")
+    print("  - Where is Norsul 9?")
+    print("  - What's the operational status of CBO02?")
+    print("  - Tell me about CBO Supporter")
+    print("  - List all boats")
     print("\nType 'quit' or 'exit' to stop")
     print("=" * 60)
 

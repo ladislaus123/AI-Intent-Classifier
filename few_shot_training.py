@@ -7,199 +7,208 @@ to improve accuracy through few-shot learning.
 # Few-shot training examples organized by intent
 # Each example includes queries in English, Portuguese, and Spanish
 FEW_SHOT_EXAMPLES = {
-    "get_code": {
-        "description": "User wants to get the code/identifier from the Assets API",
+    "get_location": {
+        "description": "User wants to get location information (status and text) from the lastposition API. DEFAULT when user just types a boat name.",
         "examples": [
             {
-                "query": "What's the code for CBO Supporter?",
+                "query": "CBO Supporter",
                 "expected_output": {
-                    "intent": "get_code",
+                    "intent": "get_location",
                     "boat_id": "CBO Supporter"
                 }
             },
             {
-                "query": "Qual é o código do Norsul 9?",
+                "query": "amberjack",
                 "expected_output": {
-                    "intent": "get_code",
+                    "intent": "get_location",
+                    "boat_id": "amberjack"
+                }
+            },
+            {
+                "query": "Norsul 9",
+                "expected_output": {
+                    "intent": "get_location",
                     "boat_id": "Norsul 9"
                 }
             },
             {
-                "query": "Dame el código de CBO Anita",
-                "expected_output": {
-                    "intent": "get_code",
-                    "boat_id": "CBO Anita"
-                }
-            },
-            {
-                "query": "Me dá o código do CBO Arpoador",
-                "expected_output": {
-                    "intent": "get_code",
-                    "boat_id": "CBO Arpoador"
-                }
-            }
-        ]
-    },
-
-    "get_status": {
-        "description": "User wants to know the current status from the lastposition API",
-        "examples": [
-            {
                 "query": "What's the status of CBO Supporter?",
                 "expected_output": {
-                    "intent": "get_status",
+                    "intent": "get_location",
                     "boat_id": "CBO Supporter"
                 }
             },
             {
                 "query": "Qual o status do CBO Anita?",
                 "expected_output": {
-                    "intent": "get_status",
+                    "intent": "get_location",
                     "boat_id": "CBO Anita"
                 }
             },
             {
-                "query": "Status do Norsul 10",
+                "query": "Where is Norsul 10?",
                 "expected_output": {
-                    "intent": "get_status",
+                    "intent": "get_location",
                     "boat_id": "Norsul 10"
                 }
             },
             {
                 "query": "Cuál es el estado de CBO Pacifico?",
                 "expected_output": {
-                    "intent": "get_status",
+                    "intent": "get_location",
                     "boat_id": "CBO Pacifico"
                 }
             },
             {
                 "query": "Me mostra a situação do CBO Copacabana",
                 "expected_output": {
-                    "intent": "get_status",
+                    "intent": "get_location",
                     "boat_id": "CBO Copacabana"
-                }
-            }
-        ]
-    },
-
-    "get_text": {
-        "description": "User wants to get text information from the lastposition API. ALSO use this when the user just types a boat name with no other context.",
-        "examples": [
-            {
-                "query": "CBO Supporter",
-                "expected_output": {
-                    "intent": "get_text",
-                    "boat_id": "CBO Supporter"
-                }
-            },
-            {
-                "query": "Norsul 9",
-                "expected_output": {
-                    "intent": "get_text",
-                    "boat_id": "Norsul 9"
-                }
-            },
-            {
-                "query": "Show me the text for CBO Arpoador",
-                "expected_output": {
-                    "intent": "get_text",
-                    "boat_id": "CBO Arpoador"
                 }
             },
             {
                 "query": "Qual o texto do Norsul 12?",
                 "expected_output": {
-                    "intent": "get_text",
+                    "intent": "get_location",
                     "boat_id": "Norsul 12"
                 }
             },
             {
                 "query": "Me dá a mensagem do CBO Isabella",
                 "expected_output": {
-                    "intent": "get_text",
+                    "intent": "get_location",
                     "boat_id": "CBO Isabella"
+                }
+            },
+            {
+                "query": "position of marlin",
+                "expected_output": {
+                    "intent": "get_location",
+                    "boat_id": "marlin"
                 }
             }
         ]
     },
 
-    "get_status_operation": {
-        "description": "User wants operational status from the operation API",
+    "get_operation": {
+        "description": "User wants operational information (status and operation description) from the operation API",
         "examples": [
             {
                 "query": "What's the operational status of CBO Supporter?",
                 "expected_output": {
-                    "intent": "get_status_operation",
+                    "intent": "get_operation",
                     "boat_id": "CBO Supporter"
                 }
             },
             {
                 "query": "Status operacional do Norsul 7",
                 "expected_output": {
-                    "intent": "get_status_operation",
+                    "intent": "get_operation",
                     "boat_id": "Norsul 7"
                 }
             },
             {
                 "query": "Qual o status da operação do CBO Vitória?",
                 "expected_output": {
-                    "intent": "get_status_operation",
+                    "intent": "get_operation",
                     "boat_id": "CBO Vitória"
                 }
             },
             {
                 "query": "Estado operacional de CBO Endeavour",
                 "expected_output": {
-                    "intent": "get_status_operation",
+                    "intent": "get_operation",
                     "boat_id": "CBO Endeavour"
                 }
-            }
-        ]
-    },
-
-    "get_description": {
-        "description": "User explicitly asks for description/information ABOUT the boat from the operation API",
-        "examples": [
+            },
             {
                 "query": "Tell me about CBO Supporter",
                 "expected_output": {
-                    "intent": "get_description",
+                    "intent": "get_operation",
                     "boat_id": "CBO Supporter"
                 }
             },
             {
                 "query": "O que é o CBO Anita?",
                 "expected_output": {
-                    "intent": "get_description",
+                    "intent": "get_operation",
                     "boat_id": "CBO Anita"
                 }
             },
             {
                 "query": "What is CBO Arpoador?",
                 "expected_output": {
-                    "intent": "get_description",
+                    "intent": "get_operation",
                     "boat_id": "CBO Arpoador"
                 }
             },
             {
                 "query": "Me fala sobre Norsul 9",
                 "expected_output": {
-                    "intent": "get_description",
+                    "intent": "get_operation",
                     "boat_id": "Norsul 9"
                 }
             },
             {
                 "query": "Descrição do CBO Copacabana",
                 "expected_output": {
-                    "intent": "get_description",
+                    "intent": "get_operation",
                     "boat_id": "CBO Copacabana"
                 }
             },
             {
                 "query": "Qué es CBO Pacifico?",
                 "expected_output": {
-                    "intent": "get_description",
+                    "intent": "get_operation",
                     "boat_id": "CBO Pacifico"
+                }
+            },
+            {
+                "query": "operation details for amberjack",
+                "expected_output": {
+                    "intent": "get_operation",
+                    "boat_id": "amberjack"
+                }
+            }
+        ]
+    },
+
+    "list_fleet": {
+        "description": "User wants to see ALL boats in the fleet (no specific boat mentioned)",
+        "examples": [
+            {
+                "query": "list all boats",
+                "expected_output": {
+                    "intent": "list_fleet",
+                    "boat_id": "all"
+                }
+            },
+            {
+                "query": "show my fleet",
+                "expected_output": {
+                    "intent": "list_fleet",
+                    "boat_id": "all"
+                }
+            },
+            {
+                "query": "listar todos os barcos",
+                "expected_output": {
+                    "intent": "list_fleet",
+                    "boat_id": "all"
+                }
+            },
+            {
+                "query": "mostrar frota",
+                "expected_output": {
+                    "intent": "list_fleet",
+                    "boat_id": "all"
+                }
+            },
+            {
+                "query": "ver todos los barcos",
+                "expected_output": {
+                    "intent": "list_fleet",
+                    "boat_id": "all"
                 }
             }
         ]
@@ -360,7 +369,7 @@ if __name__ == "__main__":
     print("SAMPLE EXAMPLES")
     print("=" * 60)
 
-    for intent in ["get_code", "get_status", "get_description"]:
+    for intent in ["get_location", "get_operation", "list_fleet"]:
         examples = get_examples_by_intent(intent)
         if examples:
             print(f"\n### {intent.upper()} ###")

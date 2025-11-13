@@ -23,6 +23,9 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 system = BoatQuerySystem()
 system_initialized = False
 
+# Whisper model state
+whisper_model_loaded = False
+
 
 def initialize_system():
     """Initialize the boat query system (load assets)"""
@@ -36,6 +39,23 @@ def initialize_system():
         else:
             print("Failed to initialize system")
         return success
+    return True
+
+
+def preload_whisper_model():
+    """Preload the Whisper large model for fast transcription"""
+    global whisper_model_loaded
+    if not whisper_model_loaded:
+        try:
+            print("Preloading Whisper large model...")
+            from voice import get_whisper_model
+            get_whisper_model(model_size="large")
+            whisper_model_loaded = True
+            print("Whisper model loaded successfully")
+            return True
+        except Exception as e:
+            print(f"Failed to preload Whisper model: {e}")
+            return False
     return True
 
 
@@ -127,8 +147,8 @@ def process_voice():
             print(f"Language: {whisper_language}")
 
             # Whisper can transcribe webm directly with language hint
-            # Using 'small' model for better accuracy (base model struggles with Portuguese)
-            transcribed_text = transcribe_audio(webm_filepath, model_size="small", language=whisper_language)
+            # Using 'large' model for best accuracy
+            transcribed_text = transcribe_audio(webm_filepath, model_size="large", language=whisper_language)
 
             print(f"Transcription result: {transcribed_text}")
 
@@ -224,16 +244,28 @@ def format_response(result):
     # Add intent-specific result
     if 'result' in result and result['result']:
         message_parts.append("")
-        if intent == 'get_code':
-            message_parts.append(f"✅ Code: **{result['result']}**")
-        elif intent == 'get_status':
-            message_parts.append(f"📊 Status: **{result['result']}**")
-        elif intent == 'get_text':
-            message_parts.append(f"💬 Text: {result['result']}")
-        elif intent == 'get_status_operation':
-            message_parts.append(f"⚙️ Operation Status: **{result['result']}**")
-        elif intent == 'get_description':
-            message_parts.append(f"📄 Description: {result['result']}")
+        result_data = result['result']
+
+        if intent == 'get_location':
+            # Display status and text from lastposition API
+            status = result_data.get('status', 'N/A')
+            text = result_data.get('text', 'N/A')
+            link = result_data.get('link', '')
+
+            message_parts.append(f"📊 Status: **{status}**")
+            message_parts.append("")
+            message_parts.append(f"💬 {text}")
+            if link:
+                message_parts.append("")
+                message_parts.append(f"🔗 Link: {link}")
+
+        elif intent == 'get_operation':
+            # Display status and operation from statusoperation API
+            status = result_data.get('status', 'N/A')
+            operation = result_data.get('operation', 'N/A')
+
+            message_parts.append(f"⚙️ Operation Status: **{status}**")
+            message_parts.append(f"📄 Operation: {operation}")
 
     # Add warning if data not available
     elif 'warning' in result:
@@ -261,6 +293,21 @@ def format_response(result):
     }
 
 
+def get_local_ip():
+    """Get the local IP address for network access"""
+    import socket
+    try:
+        # Create a socket to determine the local IP
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # Connect to a public DNS server (doesn't actually send data)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "Unable to determine"
+
+
 if __name__ == '__main__':
     print("=" * 60)
     print("BOAT QUERY SYSTEM - Web Interface")
@@ -270,8 +317,19 @@ if __name__ == '__main__':
     # Initialize system on startup
     initialize_system()
 
+    # Preload Whisper model for fast transcription
+    preload_whisper_model()
+
+    # Get local IP for mobile access
+    local_ip = get_local_ip()
+
     print("\nStarting web server...")
-    print("Open http://localhost:5000 in your browser")
+    print("\nAccess the application at:")
+    print(f"  Local:   http://localhost:5000")
+    print(f"  Network: http://{local_ip}:5000")
+    print("\nTo access from your phone:")
+    print(f"  1. Connect your phone to the same WiFi network")
+    print(f"  2. Open: http://{local_ip}:5000")
     print("=" * 60)
 
     # Run with use_reloader=False to prevent continuous reloading
